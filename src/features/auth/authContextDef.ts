@@ -15,6 +15,8 @@ export interface AuthContextType {
   }) => Promise<{ error?: string }>;
   signOut: () => Promise<void>;
   switchUserRoleForTesting: (role: AppRole) => Promise<void>;
+  demoSignIn: (profile: Profile) => Promise<{ error?: string }>;
+  resetDemo: () => Promise<void>;
   isAal2: boolean;
   verifyTotpMfa: (code: string) => Promise<boolean>;
   mfaVerifiedAt: number | null;

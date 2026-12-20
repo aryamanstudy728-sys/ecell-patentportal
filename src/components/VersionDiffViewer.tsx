@@ -22,6 +22,7 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
 
   const [baseVerNum, setBaseVerNum] = useState<number>(defaultBase);
   const [compareVerNum, setCompareVerNum] = useState<number>(defaultCompare);
+  const [activePane, setActivePane] = useState<'base' | 'compare'>('compare');
 
   const getSnapshotForVersion = (verNum: number): Partial<Application> => {
     if (verNum === application.current_version) {
@@ -46,44 +47,24 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
   ];
 
   return (
-    <div className="card" style={{ marginBottom: '24px', border: '2px solid #0284c7' }}>
-      <div
-        className="card-header"
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          backgroundColor: '#f0f9ff',
-          borderBottom: '1px solid #bae6fd',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <div
-            style={{
-              padding: '6px',
-              borderRadius: '6px',
-              backgroundColor: '#e0f2fe',
-              color: '#0369a1',
-              display: 'flex',
-              alignItems: 'center',
-            }}
-          >
+    <div className="card vd-card" style={{ marginBottom: '24px', border: '2px solid #0284c7' }}>
+      <div className="card-header vd-header">
+        <div className="vd-heading">
+          <div className="vd-icon">
             <GitCompare size={18} />
           </div>
           <div>
-            <h3 style={{ fontSize: '1rem', margin: 0, color: '#0369a1' }}>
+            <h3 className="vd-title">
               Side-by-Side Version Diff &amp; Amendment Inspector
             </h3>
-            <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
+            <span className="vd-subtitle">
               Inspect technical disclosure modifications made across resubmission cycles
             </span>
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <button type="button" onClick={onClose} className="btn btn-outline btn-sm">
+        <div className="vd-exit-wrap">
+          <button type="button" onClick={onClose} className="btn btn-outline btn-sm vd-exit-btn">
             <ArrowLeft size={13} /> Exit Diff Inspector
           </button>
         </div>
@@ -91,33 +72,14 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
 
       <div className="card-body">
         {/* Version Selector Bar */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '16px',
-            padding: '12px 16px',
-            backgroundColor: '#f8fafc',
-            borderRadius: '6px',
-            marginBottom: '20px',
-            border: '1px solid #e2e8f0',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#475569' }}>
-              Base Version:
-            </span>
+        <div className="vd-version-bar">
+          <div className="vd-version-field">
+            <span className="vd-version-label">Base Version:</span>
             <select
+              className="vd-select"
               value={baseVerNum}
               onChange={(e) => setBaseVerNum(Number(e.target.value))}
-              style={{
-                fontSize: '0.8125rem',
-                padding: '4px 8px',
-                borderRadius: '4px',
-                border: '1px solid #cbd5e1',
-                backgroundColor: '#ffffff',
-              }}
+              aria-label="Base version"
             >
               {sortedVersions.map((v) => (
                 <option key={`base-${v.version_number}`} value={v.version_number}>
@@ -132,24 +94,15 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
             </select>
           </div>
 
-          <div style={{ color: '#94a3b8', fontSize: '0.875rem' }}>&rarr;</div>
+          <div className="vd-arrow">&rarr;</div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.8125rem', fontWeight: 600, color: '#0369a1' }}>
-              Compare With:
-            </span>
+          <div className="vd-version-field">
+            <span className="vd-version-label vd-version-label--compare">Compare With:</span>
             <select
+              className="vd-select vd-select--compare"
               value={compareVerNum}
               onChange={(e) => setCompareVerNum(Number(e.target.value))}
-              style={{
-                fontSize: '0.8125rem',
-                padding: '4px 8px',
-                borderRadius: '4px',
-                border: '1px solid #38bdf8',
-                backgroundColor: '#ffffff',
-                fontWeight: 600,
-                color: '#0369a1',
-              }}
+              aria-label="Compare with version"
             >
               {sortedVersions.map((v) => (
                 <option key={`compare-${v.version_number}`} value={v.version_number}>
@@ -164,21 +117,27 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
             </select>
           </div>
 
-          {compareVersionObj?.submission_notes && (
-            <div
-              style={{
-                marginLeft: 'auto',
-                fontSize: '0.75rem',
-                color: '#475569',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                backgroundColor: '#ffffff',
-                padding: '4px 10px',
-                borderRadius: '4px',
-                border: '1px solid #e2e8f0',
-              }}
+          <div className="vd-pane-toggle" role="group" aria-label="Version shown">
+            <button
+              type="button"
+              className={'vd-toggle-btn' + (activePane === 'base' ? ' is-active' : '')}
+              aria-pressed={activePane === 'base'}
+              onClick={() => setActivePane('base')}
             >
+              Base Version
+            </button>
+            <button
+              type="button"
+              className={'vd-toggle-btn' + (activePane === 'compare' ? ' is-active' : '')}
+              aria-pressed={activePane === 'compare'}
+              onClick={() => setActivePane('compare')}
+            >
+              Compare With
+            </button>
+          </div>
+
+          {compareVersionObj?.submission_notes && (
+            <div className="vd-notes">
               <Clock size={12} className="text-slate-500" />
               <span>
                 <strong>Applicant Notes:</strong> {compareVersionObj.submission_notes}
@@ -188,7 +147,7 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
         </div>
 
         {/* Comparison Tables / Panels */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+        <div className="vd-list">
           {fieldsToCompare.map(({ label, field }) => {
             const baseVal = String(baseData[field] || '').trim();
             const compareVal = String(compareData[field] || '').trim();
@@ -197,81 +156,35 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
             return (
               <div
                 key={field}
-                style={{
-                  border: hasChanged ? '1px solid #fed7aa' : '1px solid #e2e8f0',
-                  borderRadius: '6px',
-                  overflow: 'hidden',
-                }}
+                className="vd-field"
+                style={{ border: hasChanged ? '1px solid #fed7aa' : '1px solid #e2e8f0' }}
               >
                 <div
-                  style={{
-                    padding: '8px 12px',
-                    backgroundColor: hasChanged ? '#fff7ed' : '#f8fafc',
-                    borderBottom: '1px solid #e2e8f0',
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                  }}
+                  className="vd-field-head"
+                  style={{ backgroundColor: hasChanged ? '#fff7ed' : '#f8fafc' }}
                 >
-                  <strong style={{ fontSize: '0.8125rem', color: hasChanged ? '#9a3412' : '#334155' }}>
+                  <strong className={'vd-field-label' + (hasChanged ? ' vd-field-label--changed' : '')}>
                     {label}
                   </strong>
                   {hasChanged ? (
-                    <span
-                      style={{
-                        fontSize: '0.6875rem',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        padding: '2px 6px',
-                        borderRadius: '3px',
-                        backgroundColor: '#ffedd5',
-                        color: '#c2410c',
-                        border: '1px solid #fdba74',
-                      }}
-                    >
+                    <span className="vd-field-badge">
                       Modified in Version {compareVerNum}
                     </span>
                   ) : (
-                    <span
-                      style={{
-                        fontSize: '0.6875rem',
-                        fontWeight: 600,
-                        color: '#94a3b8',
-                      }}
-                    >
-                      Unchanged
-                    </span>
+                    <span className="vd-field-unchanged">Unchanged</span>
                   )}
                 </div>
 
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: '1fr 1fr',
-                    gap: '0',
-                    fontSize: '0.8125rem',
-                  }}
-                >
+                <div className="vd-grid">
                   {/* Base Version Panel */}
                   <div
-                    style={{
-                      padding: '12px',
-                      backgroundColor: '#ffffff',
-                      borderRight: '1px solid #e2e8f0',
-                      whiteSpace: 'pre-wrap',
-                      lineHeight: '1.5',
-                      color: hasChanged ? '#475569' : '#64748b',
-                    }}
+                    className={
+                      'vd-pane vd-pane--base' +
+                      (activePane === 'base' ? ' is-active' : '') +
+                      (hasChanged ? ' vd-pane--changed-base' : '')
+                    }
                   >
-                    <div
-                      style={{
-                        fontSize: '0.6875rem',
-                        fontWeight: 600,
-                        color: '#94a3b8',
-                        marginBottom: '4px',
-                        textTransform: 'uppercase',
-                      }}
-                    >
+                    <div className="vd-pane-label">
                       Version {baseVerNum} (Original)
                     </div>
                     {baseVal || <em style={{ color: '#cbd5e1' }}>No content provided</em>}
@@ -279,22 +192,17 @@ export const VersionDiffViewer: React.FC<VersionDiffViewerProps> = ({
 
                   {/* Compare Version Panel */}
                   <div
-                    style={{
-                      padding: '12px',
-                      backgroundColor: hasChanged ? '#f0fdf4' : '#ffffff',
-                      whiteSpace: 'pre-wrap',
-                      lineHeight: '1.5',
-                      color: hasChanged ? '#166534' : '#64748b',
-                    }}
+                    className={
+                      'vd-pane vd-pane--compare' +
+                      (activePane === 'compare' ? ' is-active' : '') +
+                      (hasChanged ? ' vd-pane--changed-compare' : '')
+                    }
                   >
                     <div
-                      style={{
-                        fontSize: '0.6875rem',
-                        fontWeight: 600,
-                        color: hasChanged ? '#15803d' : '#94a3b8',
-                        marginBottom: '4px',
-                        textTransform: 'uppercase',
-                      }}
+                      className={
+                        'vd-pane-label' +
+                        (hasChanged ? ' vd-pane-label--changed' : '')
+                      }
                     >
                       Version {compareVerNum} (Updated)
                     </div>

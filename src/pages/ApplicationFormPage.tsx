@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext';
 import {
@@ -19,7 +19,9 @@ import {
   ArrowLeft,
   Save,
   Send,
+  X,
 } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 export const ApplicationFormPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -32,6 +34,17 @@ export const ApplicationFormPage: React.FC = () => {
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [feedbackMessage, setFeedbackMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [showSubmitModal, setShowSubmitModal] = useState<boolean>(false);
+  const submitDialogRef = useRef<HTMLDivElement | null>(null);
+  const submitCloseRef = useRef<HTMLButtonElement | null>(null);
+
+  useDialogA11y({
+    open: showSubmitModal,
+    onClose: () => {
+      if (!isSubmitting) setShowSubmitModal(false);
+    },
+    dialogRef: submitDialogRef,
+    initialFocusRef: submitCloseRef,
+  });
 
   // Application Form State
   const [appId, setAppId] = useState<string | undefined>(id);
@@ -260,10 +273,7 @@ export const ApplicationFormPage: React.FC = () => {
 
       setAppId(saved.id);
       setReferenceNumber(saved.reference_number);
-      setFeedbackMessage({
-        type: 'success',
-        text: `Draft successfully saved (${saved.reference_number}). You may return anytime to complete it.`,
-      });
+      navigate('/my-patents', { replace: true });
     } catch (err: unknown) {
       setFeedbackMessage({
         type: 'error',
@@ -385,6 +395,10 @@ export const ApplicationFormPage: React.FC = () => {
     setShowSubmitModal(true);
   };
 
+  const removeUploadedDoc = (docId: string) => {
+    setUploadedDocs((prev) => prev.filter((doc) => doc.id !== docId));
+  };
+
   const handleConfirmFinalSubmit = async () => {
     if (!currentUser) return;
     setIsSubmitting(true);
@@ -407,7 +421,7 @@ export const ApplicationFormPage: React.FC = () => {
       );
 
       await submitApplication(saved.id, currentUser.id, 'Student completed formal submission.');
-      navigate(`/applications/${saved.id}`, { replace: true });
+      navigate('/my-patents', { replace: true });
     } catch (err: unknown) {
       setFeedbackMessage({
         type: 'error',
@@ -419,16 +433,20 @@ export const ApplicationFormPage: React.FC = () => {
     }
   };
 
+  const completeSpecDoc = uploadedDocs.find((d) => d.category === 'complete_specification');
+  const drawingsDoc = uploadedDocs.find((d) => d.category === 'drawings');
+  const declarationDoc = uploadedDocs.find((d) => d.category === 'declaration');
+
   return (
-    <div className="container container-narrow">
+    <div className="container container-narrow wizard-page">
       {/* Top Banner and Breadcrumbs */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <div className="wizard-topbar">
         <div>
-          <Link to="/dashboard" style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-            &larr; Back to Dashboard
+          <Link to="/my-patents" className="wizard-back-link">
+            &larr; Back to My Patents
           </Link>
-          <h1 style={{ fontSize: '1.5rem', marginTop: '6px' }}>Patent Application Form</h1>
-          <p style={{ margin: 0, fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+          <h1 className="wizard-title">Patent Application Form</h1>
+          <p className="wizard-ref">
             Reference: <strong style={{ fontFamily: 'var(--font-mono)' }}>{referenceNumber}</strong>
           </p>
         </div>
@@ -436,7 +454,7 @@ export const ApplicationFormPage: React.FC = () => {
         <button
           type="button"
           onClick={handleSaveDraft}
-          className="btn btn-outline"
+          className="btn btn-outline wizard-save-btn"
           disabled={isSavingDraft}
         >
           <Save size={16} />
@@ -455,25 +473,36 @@ export const ApplicationFormPage: React.FC = () => {
       )}
 
       {/* Redesigned Responsive Stage Navigation Track */}
-      <div style={{ marginBottom: '28px', backgroundColor: 'var(--bg-secondary)', border: '1px solid var(--border-light)', borderRadius: 'var(--radius-md)', padding: '16px 20px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+      <div className="wizard-track">
+        <div className="wizard-track-head">
           <div>
-            <span style={{ fontSize: '0.75rem', fontWeight: 700, color: 'var(--accent-primary)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <span className="wizard-desktop-step">
               Stage {currentStep} of {FORM_STAGES.length}: {FORM_STAGES[currentStep - 1].name}
             </span>
+            <span className="wizard-compact-step">
+              Step {currentStep} of {FORM_STAGES.length} · {FORM_STAGES[currentStep - 1].name}
+            </span>
           </div>
-          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+          <span className="wizard-track-percent">
             {Math.round((currentStep / FORM_STAGES.length) * 100)}% Completed
           </span>
         </div>
 
+        <ol className="wizard-sr-steps" aria-label="Form stages">
+          {FORM_STAGES.map((s) => (
+            <li key={s.id} aria-current={currentStep === s.id ? 'step' : undefined}>
+              {s.id}. {s.name}{currentStep === s.id ? ' (current step)' : ''}
+            </li>
+          ))}
+        </ol>
+
         {/* Progress bar line */}
-        <div style={{ width: '100%', height: '5px', backgroundColor: 'var(--border-light)', borderRadius: '3px', overflow: 'hidden', marginBottom: '14px' }}>
-          <div style={{ width: `${(currentStep / FORM_STAGES.length) * 100}%`, height: '100%', backgroundColor: 'var(--accent-primary)', transition: 'width 0.25s ease' }} />
+        <div className="wizard-progress">
+          <div className="wizard-progress-fill" style={{ width: `${(currentStep / FORM_STAGES.length) * 100}%` }} />
         </div>
 
         {/* Step pill buttons (horizontally scrollable without truncation) */}
-        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
+        <div className="wizard-step-pills">
           {FORM_STAGES.map((s) => {
             const isActive = currentStep === s.id;
             const isCompleted = currentStep > s.id;
@@ -482,6 +511,7 @@ export const ApplicationFormPage: React.FC = () => {
                 key={s.id}
                 type="button"
                 onClick={() => handleNextStep(s.id)}
+                className={'wizard-step-pill' + (isActive ? ' is-active' : '') + (isCompleted ? ' is-complete' : '')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -521,12 +551,13 @@ export const ApplicationFormPage: React.FC = () => {
         </div>
       </div>
 
+      <div className="wizard-form-shell">
       {/* STEP 1: Applicant Information */}
       {currentStep === 1 && (
         <div className="card">
           <div className="card-header">
             <h3 className="card-title">Section 1: Primary Applicant Details</h3>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>Institutional Record</span>
+            <span className="wizard-card-meta">Institutional Record</span>
           </div>
           <div className="card-body">
             <div className="grid-2">
@@ -539,7 +570,8 @@ export const ApplicationFormPage: React.FC = () => {
                   className={`form-control ${formErrors.applicant_name ? 'has-error' : ''}`}
                   value={applicantName}
                   onChange={(e) => setApplicantName(e.target.value)}
-                  placeholder="e.g. Aditya Sharma"
+                  placeholder="e.g. Aryaman Sharma"
+                  autoComplete="name"
                 />
                 {formErrors.applicant_name && <div className="form-error">{formErrors.applicant_name}</div>}
               </div>
@@ -554,6 +586,8 @@ export const ApplicationFormPage: React.FC = () => {
                   value={applicantEmail}
                   onChange={(e) => setApplicantEmail(e.target.value)}
                   placeholder="aditya.sharma@muj.manipal.edu"
+                  autoComplete="email"
+                  inputMode="email"
                 />
                 {formErrors.applicant_email && <div className="form-error">{formErrors.applicant_email}</div>}
               </div>
@@ -570,6 +604,7 @@ export const ApplicationFormPage: React.FC = () => {
                   value={applicantDepartment}
                   onChange={(e) => setApplicantDepartment(e.target.value)}
                   placeholder="e.g. Computer Science"
+                  autoComplete="organization"
                 />
                 {formErrors.applicant_department && (
                   <div className="form-error">{formErrors.applicant_department}</div>
@@ -586,6 +621,7 @@ export const ApplicationFormPage: React.FC = () => {
                   value={applicantRegNumber}
                   onChange={(e) => setApplicantRegNumber(e.target.value)}
                   placeholder="e.g. 219301045"
+                  autoComplete="off"
                 />
                 {formErrors.applicant_registration_number && (
                   <div className="form-error">{formErrors.applicant_registration_number}</div>
@@ -602,6 +638,8 @@ export const ApplicationFormPage: React.FC = () => {
                   value={applicantPhone}
                   onChange={(e) => setApplicantPhone(e.target.value)}
                   placeholder="e.g. +91 9876543210"
+                  autoComplete="tel"
+                  inputMode="tel"
                 />
                 {formErrors.applicant_phone && <div className="form-error">{formErrors.applicant_phone}</div>}
               </div>
@@ -650,7 +688,8 @@ export const ApplicationFormPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => removeInventor(idx)}
-                      style={{ background: 'none', border: 'none', color: 'var(--color-danger)', cursor: 'pointer' }}
+                      aria-label={`Remove inventor ${idx + 1}`}
+                      className="inventor-remove-btn"
                     >
                       <Trash2 size={16} />
                     </button>
@@ -666,6 +705,7 @@ export const ApplicationFormPage: React.FC = () => {
                       value={inv.full_name || ''}
                       onChange={(e) => updateInventor(idx, 'full_name', e.target.value)}
                       placeholder="Full Name"
+                      autoComplete="name"
                     />
                   </div>
                   <div className="form-group">
@@ -676,6 +716,8 @@ export const ApplicationFormPage: React.FC = () => {
                       value={inv.email || ''}
                       onChange={(e) => updateInventor(idx, 'email', e.target.value)}
                       placeholder="email@muj.manipal.edu"
+                      autoComplete="email"
+                      inputMode="email"
                     />
                   </div>
                 </div>
@@ -687,6 +729,7 @@ export const ApplicationFormPage: React.FC = () => {
                       className="form-control"
                       value={inv.affiliation_type || 'student'}
                       onChange={(e) => updateInventor(idx, 'affiliation_type', e.target.value)}
+                      autoComplete="off"
                     >
                       <option value="student">Student</option>
                       <option value="faculty">Faculty / Guide</option>
@@ -701,6 +744,7 @@ export const ApplicationFormPage: React.FC = () => {
                       value={inv.department || ''}
                       onChange={(e) => updateInventor(idx, 'department', e.target.value)}
                       placeholder="e.g. Mechanical Engineering"
+                      autoComplete="off"
                     />
                   </div>
                   <div className="form-group">
@@ -711,6 +755,8 @@ export const ApplicationFormPage: React.FC = () => {
                       value={inv.phone || ''}
                       onChange={(e) => updateInventor(idx, 'phone', e.target.value)}
                       placeholder="+91..."
+                      autoComplete="tel"
+                      inputMode="tel"
                     />
                   </div>
                 </div>
@@ -745,6 +791,7 @@ export const ApplicationFormPage: React.FC = () => {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="e.g. Adaptive Energy Harvesting Micro-Controller for Remote IoT Sensors"
+                autoComplete="off"
               />
               <p className="form-helper">
                 Must be clear, technical, and concise. Avoid promotional language or trade names.
@@ -762,6 +809,7 @@ export const ApplicationFormPage: React.FC = () => {
                 value={technicalField}
                 onChange={(e) => setTechnicalField(e.target.value)}
                 placeholder="e.g. Embedded Electronics, Mechanical Vibration Transducers"
+                autoComplete="off"
               />
               {formErrors.technical_field && <div className="form-error">{formErrors.technical_field}</div>}
             </div>
@@ -794,6 +842,7 @@ export const ApplicationFormPage: React.FC = () => {
                 value={backgroundProblem}
                 onChange={(e) => setBackgroundProblem(e.target.value)}
                 placeholder="Describe existing solutions, prior art limitations, and the precise technical challenge this invention solves."
+                autoComplete="off"
               />
               <p className="form-helper">Minimum 20 characters.</p>
               {formErrors.background_problem && (
@@ -829,6 +878,7 @@ export const ApplicationFormPage: React.FC = () => {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Provide a comprehensive explanation of how the system/device operates, key components, and underlying mechanism."
+                autoComplete="off"
               />
               {formErrors.description && <div className="form-error">{formErrors.description}</div>}
             </div>
@@ -843,6 +893,7 @@ export const ApplicationFormPage: React.FC = () => {
                 value={noveltyFeatures}
                 onChange={(e) => setNoveltyFeatures(e.target.value)}
                 placeholder="Articulate explicitly what makes this invention novel over known state-of-the-art solutions."
+                autoComplete="off"
               />
               {formErrors.novelty_features && <div className="form-error">{formErrors.novelty_features}</div>}
             </div>
@@ -875,6 +926,7 @@ export const ApplicationFormPage: React.FC = () => {
                 value={practicalApplications}
                 onChange={(e) => setPracticalApplications(e.target.value)}
                 placeholder="Explain the practical commercial application, target industries, and economic or operational benefits."
+                autoComplete="off"
               />
               {formErrors.practical_applications && (
                 <div className="form-error">{formErrors.practical_applications}</div>
@@ -906,129 +958,127 @@ export const ApplicationFormPage: React.FC = () => {
             {/* Document Upload Slots */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* Complete Spec */}
-              <div
-                style={{
-                  border: '1px solid var(--border-light)',
-                  padding: '16px',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-secondary)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <strong style={{ fontSize: '0.9375rem' }}>1. Complete Specification / Write-up (PDF/DOCX)</strong>
-                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+              <div className="upload-slot">
+                <label className="upload-slot-main">
+                  <span className="upload-slot-info">
+                    <strong className="upload-slot-title">1. Complete Specification / Write-up (PDF/DOCX)</strong>
+                    <span className="upload-slot-help">
                       Detailed write-up containing abstract, claims, and method.
-                    </div>
-                  </div>
-                  <div>
-                    <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                      <Upload size={14} />
-                      {uploadingCategory === 'complete_specification' ? 'Uploading...' : 'Choose File'}
-                      <input
-                        type="file"
-                        accept=".pdf,.doc,.docx"
-                        style={{ display: 'none' }}
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) {
-                            handleFileUpload('complete_specification', e.target.files[0]);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-                {uploadedDocs.find((d) => d.category === 'complete_specification') && (
-                  <div style={{ marginTop: '10px', fontSize: '0.8125rem', color: 'var(--color-success)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <CheckCircle2 size={14} />
-                    Attached: {uploadedDocs.find((d) => d.category === 'complete_specification')?.filename} (
-                    {(
-                      (uploadedDocs.find((d) => d.category === 'complete_specification')?.size || 0) /
-                      (1024 * 1024)
-                    ).toFixed(2)}{' '}
-                    MB)
+                    </span>
+                  </span>
+                  <span className="btn btn-outline btn-sm upload-slot-btn">
+                    <Upload size={14} />
+                    {uploadingCategory === 'complete_specification' ? 'Uploading...' : 'Choose File'}
+                  </span>
+                  <input
+                    type="file"
+                    className="upload-slot-input"
+                    accept=".pdf,.doc,.docx"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        handleFileUpload('complete_specification', e.target.files[0]);
+                      }
+                    }}
+                  />
+                </label>
+                {completeSpecDoc && (
+                  <div className="upload-slot-attached">
+                    <span className="upload-slot-attached-info">
+                      <CheckCircle2 size={14} />
+                      Attached: {completeSpecDoc.filename} ({(completeSpecDoc.size / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                    <button
+                      type="button"
+                      className="upload-slot-remove"
+                      aria-label={`Remove ${completeSpecDoc.filename}`}
+                      onClick={() => removeUploadedDoc(completeSpecDoc.id)}
+                    >
+                      <X size={16} />
+                    </button>
                   </div>
                 )}
               </div>
 
               {/* Technical Drawings */}
-              <div
-                style={{
-                  border: '1px solid var(--border-light)',
-                  padding: '16px',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-secondary)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <strong style={{ fontSize: '0.9375rem' }}>2. Technical Drawings / Circuit Diagrams (PNG/PDF)</strong>
-                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+              <div className="upload-slot">
+                <label className="upload-slot-main">
+                  <span className="upload-slot-info">
+                    <strong className="upload-slot-title">2. Technical Drawings / Circuit Diagrams (PNG/PDF)</strong>
+                    <span className="upload-slot-help">
                       Schematics, block diagrams, flowcharts, or CAD views.
-                    </div>
-                  </div>
-                  <div>
-                    <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                      <Upload size={14} />
-                      {uploadingCategory === 'drawings' ? 'Uploading...' : 'Choose File'}
-                      <input
-                        type="file"
-                        accept=".pdf,.png,.jpg,.jpeg"
-                        style={{ display: 'none' }}
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) {
-                            handleFileUpload('drawings', e.target.files[0]);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-                {uploadedDocs.find((d) => d.category === 'drawings') && (
-                  <div style={{ marginTop: '10px', fontSize: '0.8125rem', color: 'var(--color-success)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <CheckCircle2 size={14} />
-                    Attached: {uploadedDocs.find((d) => d.category === 'drawings')?.filename}
+                    </span>
+                  </span>
+                  <span className="btn btn-outline btn-sm upload-slot-btn">
+                    <Upload size={14} />
+                    {uploadingCategory === 'drawings' ? 'Uploading...' : 'Choose File'}
+                  </span>
+                  <input
+                    type="file"
+                    className="upload-slot-input"
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        handleFileUpload('drawings', e.target.files[0]);
+                      }
+                    }}
+                  />
+                </label>
+                {drawingsDoc && (
+                  <div className="upload-slot-attached">
+                    <span className="upload-slot-attached-info">
+                      <CheckCircle2 size={14} />
+                      Attached: {drawingsDoc.filename} ({(drawingsDoc.size / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                    <button
+                      type="button"
+                      className="upload-slot-remove"
+                      aria-label={`Remove ${drawingsDoc.filename}`}
+                      onClick={() => removeUploadedDoc(drawingsDoc.id)}
+                    >
+                      <X size={16} />
+                    </button>
                   </div>
                 )}
               </div>
 
               {/* Declarations */}
-              <div
-                style={{
-                  border: '1px solid var(--border-light)',
-                  padding: '16px',
-                  borderRadius: 'var(--radius-sm)',
-                  backgroundColor: 'var(--bg-secondary)',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <div>
-                    <strong style={{ fontSize: '0.9375rem' }}>3. Faculty NOC or Student Declarations (PDF)</strong>
-                    <div style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+              <div className="upload-slot">
+                <label className="upload-slot-main">
+                  <span className="upload-slot-info">
+                    <strong className="upload-slot-title">3. Faculty NOC or Student Declarations (PDF)</strong>
+                    <span className="upload-slot-help">
                       Institutional disclosure declaration or guide concurrence.
-                    </div>
-                  </div>
-                  <div>
-                    <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                      <Upload size={14} />
-                      {uploadingCategory === 'declaration' ? 'Uploading...' : 'Choose File'}
-                      <input
-                        type="file"
-                        accept=".pdf"
-                        style={{ display: 'none' }}
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) {
-                            handleFileUpload('declaration', e.target.files[0]);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
-                </div>
-                {uploadedDocs.find((d) => d.category === 'declaration') && (
-                  <div style={{ marginTop: '10px', fontSize: '0.8125rem', color: 'var(--color-success)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <CheckCircle2 size={14} />
-                    Attached: {uploadedDocs.find((d) => d.category === 'declaration')?.filename}
+                    </span>
+                  </span>
+                  <span className="btn btn-outline btn-sm upload-slot-btn">
+                    <Upload size={14} />
+                    {uploadingCategory === 'declaration' ? 'Uploading...' : 'Choose File'}
+                  </span>
+                  <input
+                    type="file"
+                    className="upload-slot-input"
+                    accept=".pdf"
+                    onChange={(e) => {
+                      if (e.target.files?.[0]) {
+                        handleFileUpload('declaration', e.target.files[0]);
+                      }
+                    }}
+                  />
+                </label>
+                {declarationDoc && (
+                  <div className="upload-slot-attached">
+                    <span className="upload-slot-attached-info">
+                      <CheckCircle2 size={14} />
+                      Attached: {declarationDoc.filename} ({(declarationDoc.size / (1024 * 1024)).toFixed(2)} MB)
+                    </span>
+                    <button
+                      type="button"
+                      className="upload-slot-remove"
+                      aria-label={`Remove ${declarationDoc.filename}`}
+                      onClick={() => removeUploadedDoc(declarationDoc.id)}
+                    >
+                      <X size={16} />
+                    </button>
                   </div>
                 )}
               </div>
@@ -1050,7 +1100,7 @@ export const ApplicationFormPage: React.FC = () => {
         <div className="card">
           <div className="card-header">
             <h3 className="card-title">Section 8: Pre-Submission Review</h3>
-            <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+            <span className="wizard-card-meta">
               Verify all details before final transmission
             </span>
           </div>
@@ -1094,13 +1144,12 @@ export const ApplicationFormPage: React.FC = () => {
             </div>
 
             <div
+              className="wizard-confirm-note"
               style={{
                 backgroundColor: 'var(--bg-secondary)',
                 border: '1px solid var(--border-light)',
                 padding: '16px',
                 borderRadius: 'var(--radius-sm)',
-                fontSize: '0.8125rem',
-                color: 'var(--text-secondary)',
               }}
             >
               <strong>Institutional Confirmation:</strong> By clicking "Submit Application", your disclosure will be submitted to the Patent Review Cell for official screening. Once submitted, editing will be locked until the coordinator requests corrections or opens a revision cycle.
@@ -1122,14 +1171,69 @@ export const ApplicationFormPage: React.FC = () => {
         </div>
       )}
 
+      <div className="wizard-action-bar" role="group" aria-label="Form actions">
+        <button
+          type="button"
+          className="btn btn-outline wizard-bar-btn"
+          onClick={() => handleNextStep(currentStep - 1)}
+          disabled={currentStep === 1}
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Back
+        </button>
+        <button
+          type="button"
+          className="btn btn-outline wizard-bar-btn"
+          onClick={handleSaveDraft}
+          disabled={isSavingDraft}
+        >
+          <Save size={16} aria-hidden="true" /> Save Draft
+        </button>
+        {currentStep < FORM_STAGES.length ? (
+          <button
+            type="button"
+            className="btn btn-primary wizard-bar-btn"
+            onClick={() => handleNextStep(currentStep + 1)}
+          >
+            Next <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            className="btn btn-primary wizard-bar-btn"
+            onClick={handleOpenSubmitReview}
+          >
+            <Send size={16} aria-hidden="true" /> Submit
+          </button>
+        )}
+      </div>
+      </div>
+
       {/* Confirmation Modal */}
       {showSubmitModal && (
-        <div className="modal-overlay">
-          <div className="modal-content">
-            <div className="card-header">
-              <h3 className="card-title">Confirm Submission to Patent Coordinator</h3>
+        <div className="modal-overlay confirm-overlay">
+          <div
+            ref={submitDialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="wizard-submit-title"
+            className="modal-content confirm-modal confirm-modal--submit"
+          >
+            <div className="card-header confirm-header">
+              <h3 id="wizard-submit-title" className="card-title confirm-title">
+                Confirm Submission to Patent Coordinator
+              </h3>
+              <button
+                ref={submitCloseRef}
+                type="button"
+                onClick={() => setShowSubmitModal(false)}
+                className="confirm-close-btn"
+                aria-label="Close"
+                disabled={isSubmitting}
+              >
+                <X size={20} />
+              </button>
             </div>
-            <div className="card-body">
+            <div className="card-body confirm-body">
               <p style={{ marginBottom: '16px' }}>
                 Are you sure you want to submit application <strong>{referenceNumber}</strong> for formal university screening?
               </p>
@@ -1139,7 +1243,7 @@ export const ApplicationFormPage: React.FC = () => {
                 <li>You will be notified in-portal if specific corrections or clarifications are required.</li>
               </ul>
             </div>
-            <div className="card-footer">
+            <div className="card-footer confirm-footer">
               <button
                 type="button"
                 onClick={() => setShowSubmitModal(false)}

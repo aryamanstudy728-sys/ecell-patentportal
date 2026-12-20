@@ -6,6 +6,7 @@ import {
   createCorrectionRequest,
   resubmitApplication,
   fetchApplicationById,
+  fetchApplicationVersions,
 } from '../lib/api';
 
 describe('Application Workflow & Correction Lifecycle Verification', () => {
@@ -99,10 +100,8 @@ describe('Application Workflow & Correction Lifecycle Verification', () => {
     // 3. Version incremented to 2
     expect(resubmitted.current_version).toBe(2);
 
-    // 4. Verify previous submission history is retained in database
-    const rawVersions = localStorage.getItem('muj_patent_portal_versions');
-    expect(rawVersions).toBeDefined();
-    const appVersions = JSON.parse(rawVersions || '[]').filter((v: any) => v.application_id === stableId);
+    // 4. Verify previous submission history is retained through the app API
+    const appVersions = await fetchApplicationVersions(stableId);
     expect(appVersions.length).toBe(2);
     expect(appVersions[0].version_number).toBe(1);
     expect(appVersions[1].version_number).toBe(2);

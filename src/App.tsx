@@ -8,10 +8,12 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 // Pages
 import { LoginPage } from "./pages/LoginPage";
 import { StudentDashboard } from "./pages/StudentDashboard";
+import { MyPatents } from "./pages/MyPatents";
 import { ApplicationFormPage } from "./pages/ApplicationFormPage";
 import { ApplicationDetailPage } from "./pages/ApplicationDetailPage";
 import { CorrectionPage } from "./pages/CorrectionPage";
 import { AdminDashboard } from "./pages/AdminDashboard";
+import { AdminDocket } from "./pages/AdminDocket";
 import { AdminApplicationReviewPage } from "./pages/AdminApplicationReviewPage";
 import { SuperAdminDashboard } from "./pages/SuperAdminDashboard";
 
@@ -70,6 +72,14 @@ export const App: React.FC = () => {
               }
             />
             <Route
+              path="/my-patents"
+              element={
+                <ProtectedRoute allowedRoles={["student"]}>
+                  <MyPatents />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/applications/new"
               element={
                 <ProtectedRoute allowedRoles={["student"]}>
@@ -111,6 +121,14 @@ export const App: React.FC = () => {
               element={
                 <ProtectedRoute allowedRoles={["admin"]}>
                   <AdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/docket"
+              element={
+                <ProtectedRoute allowedRoles={["admin"]}>
+                  <AdminDocket />
                 </ProtectedRoute>
               }
             />

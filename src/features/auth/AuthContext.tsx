@@ -1,5 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { supabase, isSupabaseConfigured } from '../../lib/supabase';
+import { isSupabaseConfigured, getSupabaseClient } from '../../lib/supabase';
+import { isDemoMode } from '../../lib/demo/mode';
+import { DEMO_ACCOUNTS, DEMO_PASSWORD } from '../../lib/demo/seed';
+import { demoGetCredential, demoStoreCredential, resetDemoStore } from '../../lib/demo/adapter';
 import type { Profile, AppRole } from '../../types/database.types';
 import { fetchCurrentProfile, upsertProfile } from '../../lib/api';
 import { isAllowedUniversityEmail } from './authUtils';
@@ -10,6 +13,14 @@ export { AuthContext, type AuthContextType };
 
 const LOCAL_AUTH_USER_KEY = STORAGE_KEYS.AUTH_USER;
 const MFA_TIMESTAMP_KEY = STORAGE_KEYS.MFA_TIMESTAMP;
+
+const INVALID_CREDENTIALS_ERROR =
+  'Invalid email or password. If you are signing in for the first time, please click "Register University Account" to set up your password.';
+
+// In demo mode the auth session lives in sessionStorage so a refresh keeps the
+// user, but the data never leaves the browser. Outside demo mode, localStorage
+// is used exactly as before.
+const authStorage = (): Storage => (isDemoMode() ? sessionStorage : localStorage);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [currentUser, setCurrentUser] = useState<Profile | null>(null);
@@ -39,10 +50,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     async function initAuth() {
       try {
-        if (isSupabaseConfigured()) {
+        if (isDemoMode()) {
+          // Demo session restore from sessionStorage — never touches Supabase.
+          const savedUserId = authStorage().getItem(LOCAL_AUTH_USER_KEY);
+          if (savedUserId && isMounted) {
+            const profile = await fetchCurrentProfile(savedUserId);
+            if (profile && isMounted) {
+              setCurrentUser(profile);
+            }
+          }
+        } else if (isSupabaseConfigured()) {
           const {
             data: { session },
-          } = await supabase.auth.getSession();
+          } = await getSupabaseClient().auth.getSession();
 
           if (!isMounted) return;
 
@@ -70,7 +90,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             }
           }
 
-          const { data: authListener } = supabase.auth.onAuthStateChange(async (_event, session) => {
+          const { data: authListener } = getSupabaseClient().auth.onAuthStateChange(async (_event, session) => {
             if (!isMounted) return;
             if (session?.user) {
               const profile = await fetchCurrentProfile(session.user.id);
@@ -82,8 +102,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
           authSubscription = authListener.subscription;
         } else {
-          // Local fallback session
-          const savedUserId = localStorage.getItem(LOCAL_AUTH_USER_KEY);
+          // Local/session fallback session
+          const savedUserId = authStorage().getItem(LOCAL_AUTH_USER_KEY);
           if (savedUserId && isMounted) {
             const profile = await fetchCurrentProfile(savedUserId);
             if (profile && isMounted) {
@@ -110,10 +130,49 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, []);
 
+  const applySignedInProfile = (profile: Profile): void => {
+    setCurrentUser(profile);
+    authStorage().setItem(LOCAL_AUTH_USER_KEY, profile.id);
+    if (profile.role === 'admin') {
+      setMfaVerifiedAt(Date.now());
+    } else {
+      setMfaVerifiedAt(null);
+    }
+  };
+
   const signInWithEmail = async (email: string, password?: string): Promise<{ error?: string }> => {
     setIsLoading(true);
     try {
       const normalizedEmail = email.trim().toLowerCase();
+
+      // Demo mode: check the demo account table (never Supabase, never email text matching).
+      if (isDemoMode()) {
+        if (!password) {
+          return {
+            error: 'Please enter your account password to verify identity.',
+          };
+        }
+        const account = DEMO_ACCOUNTS.find((a) => a.email === normalizedEmail);
+        let profile: Profile | null = null;
+        if (account) {
+          if (password !== DEMO_PASSWORD) {
+            return { error: INVALID_CREDENTIALS_ERROR };
+          }
+          profile = account.profile;
+        } else {
+          const cred = demoGetCredential(normalizedEmail);
+          if (!cred || cred.password !== password) {
+            return { error: INVALID_CREDENTIALS_ERROR };
+          }
+          profile = await fetchCurrentProfile(cred.profileId);
+          if (!profile) {
+            return { error: INVALID_CREDENTIALS_ERROR };
+          }
+        }
+        const saved = await upsertProfile(profile);
+        applySignedInProfile(saved);
+        return {};
+      }
 
       // University domain validation check - accepted domain is strictly @muj.manipal.edu or coordinator
       if (!isAllowedUniversityEmail(normalizedEmail)) {
@@ -142,13 +201,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       // If Supabase is configured, authenticate via institutional directory session
       if (isSupabaseConfigured()) {
         try {
-          const { data, error } = await supabase.auth.signInWithPassword({
+          const { data, error } = await getSupabaseClient().auth.signInWithPassword({
             email: normalizedEmail,
             password,
           });
           if (error) {
             return {
-              error: 'Invalid email or password. If you are signing in for the first time, please click "Register University Account" to set up your password.',
+              error: INVALID_CREDENTIALS_ERROR,
             };
           }
           if (data.user) {
@@ -226,8 +285,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error: 'Please enter your full legal name as registered in university records.' };
       }
 
+      // Demo mode: store the account in the session-only demo store, never Supabase.
+      if (isDemoMode()) {
+        const profileId = `student-${normalizedEmail.split('@')[0]}`;
+        await upsertProfile({
+          id: profileId,
+          university_email: normalizedEmail,
+          full_name: details.fullName.trim(),
+          role: 'student',
+          department: details.department?.trim() || INSTITUTION.DEPARTMENTS.CSE,
+          registration_number: details.registrationNumber?.trim() || undefined,
+          phone: details.phone?.trim() || undefined,
+        });
+        demoStoreCredential(normalizedEmail, details.password, profileId);
+        return await signInWithEmail(normalizedEmail, details.password);
+      }
+
       if (isSupabaseConfigured()) {
-        const { data, error } = await supabase.rpc('register_university_user', {
+        const { data, error } = await getSupabaseClient().rpc('register_university_user', {
           p_email: normalizedEmail,
           p_password: details.password,
           p_full_name: details.fullName.trim(),
@@ -264,11 +339,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const signOut = async () => {
     setIsLoading(true);
     try {
-      if (isSupabaseConfigured()) {
-        await supabase.auth.signOut();
+      if (!isDemoMode() && isSupabaseConfigured()) {
+        await getSupabaseClient().auth.signOut();
       }
       localStorage.removeItem(LOCAL_AUTH_USER_KEY);
       localStorage.removeItem(MFA_TIMESTAMP_KEY);
+      sessionStorage.removeItem(LOCAL_AUTH_USER_KEY);
       setCurrentUser(null);
       setMfaVerifiedAt(null);
     } finally {
@@ -283,7 +359,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const profile = await fetchCurrentProfile(targetId);
       if (profile) {
         setCurrentUser(profile);
-        localStorage.setItem(LOCAL_AUTH_USER_KEY, profile.id);
+        authStorage().setItem(LOCAL_AUTH_USER_KEY, profile.id);
         if (role === 'admin') {
           setMfaVerifiedAt(Date.now());
         } else {
@@ -292,6 +368,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const demoSignIn = async (profile: Profile): Promise<{ error?: string }> => {
+    setIsLoading(true);
+    try {
+      const saved = await upsertProfile(profile);
+      setCurrentUser(saved);
+      authStorage().setItem(LOCAL_AUTH_USER_KEY, saved.id);
+      if (saved.role === 'admin') {
+        setMfaVerifiedAt(Date.now());
+      } else {
+        setMfaVerifiedAt(null);
+      }
+      return {};
+    } catch (err: unknown) {
+      return { error: err instanceof Error ? err.message : 'Demo sign in failed' };
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const resetDemo = async (): Promise<void> => {
+    if (!isDemoMode()) return;
+    resetDemoStore();
+    // Refresh the current-user reference so data-fetching pages re-run their
+    // effects and render the restored seed data, without a full page reload.
+    // The user stays logged in (auth session key is untouched).
+    if (currentUser) {
+      const refreshed = await fetchCurrentProfile(currentUser.id);
+      setCurrentUser(refreshed ?? currentUser);
+    } else {
+      setCurrentUser(currentUser);
     }
   };
 
@@ -304,6 +413,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         registerUniversityAccount,
         signOut,
         switchUserRoleForTesting,
+        demoSignIn,
+        resetDemo,
         isAal2,
         verifyTotpMfa,
         mfaVerifiedAt,

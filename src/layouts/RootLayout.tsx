@@ -1,15 +1,19 @@
 import React, { useState } from 'react';
 import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext';
+import { isDemoMode } from '../lib/demo/mode';
 import {
   LogOut,
   Settings,
   ChevronRight,
-  ShieldCheck,
   Shield,
+  LayoutDashboard,
+  ClipboardList,
+  BookOpen,
 } from 'lucide-react';
 import { INSTITUTION, COORDINATOR } from '../config/constants';
 import { GuidelinesModal } from '../components/GuidelinesModal';
+import { PortalMobileNav, type PortalMobileNavItem } from '../components/PortalMobileNav';
 
 /* --- Logo helpers -------------------------------------------------------- */
 
@@ -33,21 +37,25 @@ function initials(name: string): string {
     .toUpperCase();
 }
 
-const MujLogo: React.FC<{ height?: number }> = ({ height = 52 }) => {
+const MujLogo: React.FC<{ className?: string; lazy?: boolean }> = ({ className, lazy = false }) => {
   const ok = useLogo('/assets/muj-logo-transparent.png');
+  const classes = ['portal-logo-img', className].filter(Boolean).join(' ');
   if (ok) {
     return (
       <img
         src="/assets/muj-logo-transparent.png"
         alt="Manipal University Jaipur"
-        style={{ height, width: 'auto', objectFit: 'contain', display: 'block' }}
+        className={classes}
+        width={537}
+        height={157}
+        loading={lazy ? 'lazy' : 'eager'}
+        decoding={lazy ? 'async' : 'auto'}
       />
     );
   }
   return (
     <div
-      className="portal-logo-placeholder"
-      style={{ height }}
+      className={['portal-logo-placeholder', className].filter(Boolean).join(' ')}
       aria-label="Manipal University Jaipur"
     >
       MUJ
@@ -55,21 +63,25 @@ const MujLogo: React.FC<{ height?: number }> = ({ height = 52 }) => {
   );
 };
 
-const EcellLogo: React.FC<{ height?: number }> = ({ height = 52 }) => {
+const EcellLogo: React.FC<{ className?: string; lazy?: boolean }> = ({ className, lazy = false }) => {
   const ok = useLogo('/assets/muj-ecell-logo.png');
+  const classes = ['portal-logo-img', className].filter(Boolean).join(' ');
   if (ok) {
     return (
       <img
         src="/assets/muj-ecell-logo.png"
         alt="MUJ E-Cell"
-        style={{ height, width: 'auto', objectFit: 'contain', display: 'block' }}
+        className={classes}
+        width={288}
+        height={285}
+        loading={lazy ? 'lazy' : 'eager'}
+        decoding={lazy ? 'async' : 'auto'}
       />
     );
   }
   return (
     <div
-      className="portal-logo-placeholder"
-      style={{ height }}
+      className={['portal-logo-placeholder', className].filter(Boolean).join(' ')}
       aria-label="MUJ E-Cell"
     >
       E-CELL
@@ -80,10 +92,11 @@ const EcellLogo: React.FC<{ height?: number }> = ({ height = 52 }) => {
 /* --- Admin / Super Admin layout ------------------------------------------ */
 
 export const RootLayout: React.FC = () => {
-  const { currentUser, signOut } = useAuth();
+  const { currentUser, signOut, resetDemo } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isGuidelinesOpen, setIsGuidelinesOpen] = useState(false);
+  const isDemo = isDemoMode();
 
   const handleSignOut = async () => {
     await signOut();
@@ -104,6 +117,43 @@ export const RootLayout: React.FC = () => {
         ? 'Administrator'
         : 'Student Applicant';
 
+  const mobileNavItems: PortalMobileNavItem[] = [];
+  if (currentUser?.role === 'admin') {
+    mobileNavItems.push(
+      {
+        key: 'registry',
+        label: 'Registry',
+        icon: <LayoutDashboard size={16} aria-hidden="true" />,
+        to: '/admin/dashboard',
+        active: location.pathname === '/admin/dashboard',
+      },
+      {
+        key: 'docket',
+        label: 'Examination Docket',
+        icon: <ClipboardList size={16} aria-hidden="true" />,
+        to: '/admin/docket',
+        active:
+          location.pathname === '/admin/docket' ||
+          location.pathname.startsWith('/admin/applications/'),
+      }
+    );
+  }
+  if (currentUser?.role === 'super_admin') {
+    mobileNavItems.push({
+      key: 'governance',
+      label: 'Portal Governance',
+      icon: <Shield size={16} aria-hidden="true" />,
+      to: '/superadmin/dashboard',
+      active: location.pathname.startsWith('/superadmin'),
+    });
+  }
+  mobileNavItems.push({
+    key: 'help',
+    label: 'Help',
+    icon: <BookOpen size={16} aria-hidden="true" />,
+    onClick: () => setIsGuidelinesOpen(true),
+  });
+
   return (
     <div className="portal portal-admin">
       {/* Header */}
@@ -115,9 +165,9 @@ export const RootLayout: React.FC = () => {
             aria-label="MUJ Patent Portal home"
             style={{ textDecoration: 'none' }}
           >
-            <MujLogo height={52} />
+            <MujLogo className="portal-header-logo" />
             <span className="portal-logo-divider" aria-hidden="true" />
-            <EcellLogo height={52} />
+            <EcellLogo className="portal-header-logo" />
           </Link>
 
           <div className="portal-user-chip">
@@ -135,33 +185,14 @@ export const RootLayout: React.FC = () => {
                   onClick={() => setIsGuidelinesOpen(true)}
                   aria-label="IPR guidelines and help"
                   title="IPR & Patent Filing Rules"
-                  style={{
-                    background: 'transparent',
-                    border: 'none',
-                    cursor: 'pointer',
-                    color: '#64748b',
-                    display: 'flex',
-                    padding: '6px',
-                    borderRadius: '4px',
-                    transition: 'color 0.15s',
-                  }}
-                  onMouseEnter={(e) => (e.currentTarget.style.color = '#0F172A')}
-                  onMouseLeave={(e) => (e.currentTarget.style.color = '#64748b')}
+                  className="portal-user-settings-btn"
                 >
                   <Settings size={18} />
                 </button>
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="btn btn-outline btn-sm"
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    fontSize: '0.8125rem',
-                    color: '#ef4444',
-                    borderColor: 'rgba(239,68,68,0.35)',
-                  }}
+                  className="btn btn-outline btn-sm portal-user-signout-btn"
                   title="Sign out"
                 >
                   <LogOut size={14} />
@@ -169,18 +200,7 @@ export const RootLayout: React.FC = () => {
                 </button>
               </>
             ) : (
-              <Link
-                to="/login"
-                className="btn btn-sm"
-                style={{
-                  backgroundColor: 'var(--portal-subnav)',
-                  color: '#fff',
-                  borderColor: 'var(--portal-subnav)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '5px',
-                }}
-              >
+              <Link to="/login" className="btn btn-sm portal-signin-btn">
                 Sign In <ChevronRight size={14} />
               </Link>
             )}
@@ -188,26 +208,48 @@ export const RootLayout: React.FC = () => {
         </div>
       </header>
 
-      {/* Sub-nav */}
+      {/* Sub-nav (desktop) */}
       <nav className="portal-subnav" aria-label="Portal navigation">
         <div className="portal-subnav-inner">
           <ul className="portal-subnav-links" role="list">
             {currentUser?.role === 'admin' && (
-              <li>
-                <Link
-                  to="/admin/dashboard"
-                  className={
-                    'portal-subnav-link' +
-                    (location.pathname.startsWith('/admin') ? ' active' : '')
-                  }
-                  aria-current={
-                    location.pathname.startsWith('/admin') ? 'page' : undefined
-                  }
-                >
-                  <ShieldCheck size={14} aria-hidden="true" />
-                  Review Docket
-                </Link>
-              </li>
+              <>
+                <li>
+                  <Link
+                    to="/admin/dashboard"
+                    className={
+                      'portal-subnav-link' +
+                      (location.pathname === '/admin/dashboard' ? ' active' : '')
+                    }
+                    aria-current={location.pathname === '/admin/dashboard' ? 'page' : undefined}
+                  >
+                    <LayoutDashboard size={14} aria-hidden="true" />
+                    Registry
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    to="/admin/docket"
+                    className={
+                      'portal-subnav-link' +
+                      (location.pathname === '/admin/docket' ||
+                      location.pathname.startsWith('/admin/applications/')
+                        ? ' active'
+                        : '')
+                    }
+                    aria-current={
+                      location.pathname === '/admin/docket' ||
+                      location.pathname.startsWith('/admin/applications/')
+                        ? 'page'
+                        : undefined
+                    }
+                  >
+                    <ClipboardList size={14} aria-hidden="true" />
+                    Examination Docket
+                  </Link>
+                </li>
+              </>
             )}
 
             {currentUser?.role === 'super_admin' && (
@@ -227,11 +269,19 @@ export const RootLayout: React.FC = () => {
                 </Link>
               </li>
             )}
-
-</ul>
+          </ul>
           <span className="portal-subnav-date">{todayLabel}</span>
         </div>
       </nav>
+
+      {/* Mobile Menu bar + panel */}
+      <PortalMobileNav
+        items={mobileNavItems}
+        dateLabel={todayLabel}
+        signedIn={!!currentUser}
+        onOpenGuidelines={() => setIsGuidelinesOpen(true)}
+        onSignOut={handleSignOut}
+      />
 
       {/* Main content */}
       <main className="portal-main" id="main-content">
@@ -247,7 +297,7 @@ export const RootLayout: React.FC = () => {
       {/* Footer */}
       <footer className="portal-footer" role="contentinfo">
         <div className="portal-footer-inner">
-          <EcellLogo height={40} />
+          <EcellLogo className="portal-footer-logo" lazy />
           <p className="portal-footer-text" style={{ margin: 0 }}>
             &copy; {new Date().getFullYear()} {INSTITUTION.NAME}. All rights reserved.
             Developed by <strong>E-Cell MUJ</strong> in partnership with the{' '}
@@ -255,10 +305,24 @@ export const RootLayout: React.FC = () => {
           </p>
           <p className="portal-footer-text" style={{ margin: 0 }}>
             Patent enquiries:{' '}
-            <a href={`mailto:${COORDINATOR.EMAIL}`} style={{ color: 'var(--portal-blue)' }}>
+            <a href={`mailto:${COORDINATOR.EMAIL}`} className="portal-footer-email">
               {COORDINATOR.EMAIL}
             </a>
           </p>
+          {isDemo && (
+            <div className="portal-footer-demo">
+              <p className="portal-footer-text portal-footer-demo-text">
+                Demo mode: sample data
+              </p>
+              <button
+                type="button"
+                onClick={() => resetDemo()}
+                className="btn btn-outline btn-sm portal-footer-demo-btn"
+              >
+                Reset demo data
+              </button>
+            </div>
+          )}
         </div>
       </footer>
     </div>

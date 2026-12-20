@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useAuth } from '../features/auth/AuthContext';
 import {
@@ -24,9 +24,12 @@ import {
   MessageSquare,
   KeyRound,
   GitCompare,
+  X,
 } from 'lucide-react';
 import { COORDINATOR } from '../config/constants';
 import { VersionDiffViewer } from '../components/VersionDiffViewer';
+import { PageHeader } from '../components/PageHeader';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 export const AdminApplicationReviewPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -53,6 +56,24 @@ export const AdminApplicationReviewPage: React.FC = () => {
 
   // Version Diff Inspector State
   const [showDiffViewer, setShowDiffViewer] = useState<boolean>(false);
+
+  const correctionDialogRef = useRef<HTMLDivElement | null>(null);
+  const correctionCloseRef = useRef<HTMLButtonElement | null>(null);
+  const approveDialogRef = useRef<HTMLDivElement | null>(null);
+  const approveCloseRef = useRef<HTMLButtonElement | null>(null);
+
+  useDialogA11y({
+    open: showCorrectionModal,
+    onClose: () => setShowCorrectionModal(false),
+    dialogRef: correctionDialogRef,
+    initialFocusRef: correctionCloseRef,
+  });
+  useDialogA11y({
+    open: showApproveModal,
+    onClose: () => setShowApproveModal(false),
+    dialogRef: approveDialogRef,
+    initialFocusRef: approveCloseRef,
+  });
 
   useEffect(() => {
     async function loadData() {
@@ -224,7 +245,7 @@ export const AdminApplicationReviewPage: React.FC = () => {
     return (
       <div className="container" style={{ padding: '40px 0' }}>
         <div className="alert alert-danger">Application not found or inaccessible.</div>
-        <Link to="/admin/dashboard" className="btn btn-outline">
+        <Link to="/admin/docket" className="btn btn-outline">
           &larr; Return to Coordinator Registry
         </Link>
       </div>
@@ -232,77 +253,71 @@ export const AdminApplicationReviewPage: React.FC = () => {
   }
 
   return (
-    <div className="container" style={{ padding: '24px 0 60px' }}>
-      {/* Top Breadcrumb & Actions */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          marginBottom: '20px',
-          flexWrap: 'wrap',
-          gap: '12px',
-        }}
-      >
-        <Link to="/admin/dashboard" className="btn btn-outline btn-sm">
-          &larr; Back to Screening Registry
-        </Link>
+    <div className="admin-review-page">
+      <PageHeader
+        breadcrumb={[
+          { label: 'Examination Docket', to: '/admin/docket' },
+          { label: application.reference_number },
+        ]}
+        title={application.title}
+        actions={(
+          <>
+            <Link to="/admin/docket" className="btn btn-outline btn-sm ph-action--outline">
+              &larr; Back to Screening Registry
+            </Link>
 
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          {((application.application_versions && application.application_versions.length > 0) ||
-            application.current_version > 1) && (
-            <button
-              type="button"
-              onClick={() => setShowDiffViewer(!showDiffViewer)}
-              className="btn btn-outline btn-sm"
-              style={{
-                borderColor: showDiffViewer ? '#0284c7' : '#cbd5e1',
-                color: showDiffViewer ? '#0284c7' : '#334155',
-                backgroundColor: showDiffViewer ? '#f0f9ff' : 'transparent',
-              }}
-            >
-              <GitCompare size={14} />
-              {showDiffViewer ? 'Hide Version Diff' : 'Compare Versions (Diff)'}
-            </button>
-          )}
-
-          {application.status === 'submitted' && (
-            <button
-              type="button"
-              onClick={handleStartReview}
-              className="btn btn-primary btn-sm"
-              disabled={isActionLoading}
-            >
-              Commence Active Review
-            </button>
-          )}
-
-          {(application.status === 'under_review' ||
-            application.status === 'submitted' ||
-            application.status === 'resubmitted') && (
-            <>
+            {((application.application_versions && application.application_versions.length > 0) ||
+              application.current_version > 1) && (
               <button
                 type="button"
-                onClick={() => setShowCorrectionModal(true)}
-                className="btn btn-danger btn-sm"
-                disabled={isActionLoading}
+                onClick={() => setShowDiffViewer(!showDiffViewer)}
+                className="btn btn-outline btn-sm ph-action--outline"
+                aria-pressed={showDiffViewer}
               >
-                Request Corrections
+                <GitCompare size={14} />
+                {showDiffViewer ? 'Hide Version Diff' : 'Compare Versions (Diff)'}
               </button>
+            )}
+
+            {application.status === 'submitted' && (
               <button
                 type="button"
-                onClick={() => setShowApproveModal(true)}
+                onClick={handleStartReview}
                 className="btn btn-primary btn-sm"
                 disabled={isActionLoading}
               >
-                <CheckCircle2 size={14} />
-                Approve for Next Stage
+                Commence Active Review
               </button>
-            </>
-          )}
-        </div>
-      </div>
+            )}
 
+            {(application.status === 'under_review' ||
+              application.status === 'submitted' ||
+              application.status === 'resubmitted') && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowCorrectionModal(true)}
+                  className="btn btn-danger btn-sm ph-action--corrections"
+                  disabled={isActionLoading}
+                >
+                  Request Corrections
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowApproveModal(true)}
+                  className="btn btn-primary btn-sm ph-action--approve"
+                  disabled={isActionLoading}
+                >
+                  <CheckCircle2 size={14} />
+                  Approve for Next Stage
+                </button>
+              </>
+            )}
+          </>
+        )}
+      />
+
+      <div className="container admin-review-body">
       {feedbackMessage && (
         <div
           className={`alert ${feedbackMessage.type === 'success' ? 'alert-success' : 'alert-danger'}`}
@@ -322,30 +337,23 @@ export const AdminApplicationReviewPage: React.FC = () => {
       )}
 
       {/* Main Review Card */}
-      <div className="card" style={{ marginBottom: '24px' }}>
-        <div className="card-header" style={{ justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-              <strong style={{ fontFamily: 'var(--font-mono)', fontSize: '1.125rem' }}>
-                {application.reference_number}
-              </strong>
-              <span className={getStatusBadgeClass(application.status)}>
-                {getStatusDisplayName(application.status)}
-              </span>
-              <span style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
-                Version {application.current_version}
-              </span>
-            </div>
-            <h1 style={{ fontSize: '1.25rem', margin: 0, color: 'var(--text-primary)' }}>
-              {application.title}
-            </h1>
+      <div className="card review-main-card" style={{ marginBottom: '24px' }}>
+        <div className="card-header review-main-header">
+          <div className="review-status-row">
+            <strong className="review-ref">{application.reference_number}</strong>
+            <span className={getStatusBadgeClass(application.status)}>
+              {getStatusDisplayName(application.status)}
+            </span>
+            <span className="review-version-meta">
+              Version {application.current_version}
+            </span>
           </div>
 
-          <div style={{ textAlign: 'right' }}>
-            <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>
+          <div className="review-applicant-block">
+            <div className="review-applicant-name">
               {application.profiles?.full_name}
             </div>
-            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+            <div className="review-applicant-meta">
               {application.profiles?.university_email} | {application.profiles?.department || 'Department Unassigned'}
             </div>
           </div>
@@ -353,122 +361,66 @@ export const AdminApplicationReviewPage: React.FC = () => {
 
         <div className="card-body">
           {/* Technical Field */}
-          <div style={{ marginBottom: '20px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Technical Field
-            </span>
-            <div style={{ fontSize: '0.9375rem', color: 'var(--text-primary)', marginTop: '2px' }}>
+          <div className="review-section">
+            <span className="review-field-label">Technical Field</span>
+            <div className="review-field-value">
               {application.technical_field}
             </div>
           </div>
 
           {/* Background Problem */}
-          <div style={{ marginBottom: '20px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Background Problem &amp; Prior Art Deficiencies
-            </span>
-            <div
-              style={{
-                fontSize: '0.875rem',
-                lineHeight: 1.6,
-                color: 'var(--text-secondary)',
-                marginTop: '4px',
-                whiteSpace: 'pre-wrap',
-                backgroundColor: 'var(--bg-secondary)',
-                padding: '12px',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
+          <div className="review-section">
+            <span className="review-field-label">Background Problem &amp; Prior Art Deficiencies</span>
+            <div className="review-text-block">
               {application.background_problem}
             </div>
           </div>
 
           {/* Detailed Description */}
-          <div style={{ marginBottom: '20px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Detailed Technical Description
-            </span>
-            <div
-              style={{
-                fontSize: '0.875rem',
-                lineHeight: 1.6,
-                color: 'var(--text-secondary)',
-                marginTop: '4px',
-                whiteSpace: 'pre-wrap',
-                backgroundColor: 'var(--bg-secondary)',
-                padding: '12px',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
+          <div className="review-section">
+            <span className="review-field-label">Detailed Technical Description</span>
+            <div className="review-text-block">
               {application.description}
             </div>
           </div>
 
           {/* Novelty Features */}
-          <div style={{ marginBottom: '20px' }}>
-            <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-              Novelty &amp; Inventive Step
-            </span>
-            <div
-              style={{
-                fontSize: '0.875rem',
-                lineHeight: 1.6,
-                color: 'var(--text-secondary)',
-                marginTop: '4px',
-                whiteSpace: 'pre-wrap',
-                backgroundColor: 'var(--bg-secondary)',
-                padding: '12px',
-                borderRadius: 'var(--radius-sm)',
-              }}
-            >
+          <div className="review-section">
+            <span className="review-field-label">Novelty &amp; Inventive Step</span>
+            <div className="review-text-block">
               {application.novelty_features}
             </div>
           </div>
 
           {/* Practical Applications */}
           {application.practical_applications && (
-            <div style={{ marginBottom: '20px' }}>
-              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
-                Practical Applications &amp; Utility
-              </span>
-              <div
-                style={{
-                  fontSize: '0.875rem',
-                  lineHeight: 1.6,
-                  color: 'var(--text-secondary)',
-                  marginTop: '4px',
-                  whiteSpace: 'pre-wrap',
-                  backgroundColor: 'var(--bg-secondary)',
-                  padding: '12px',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-              >
+            <div className="review-section">
+              <span className="review-field-label">Practical Applications &amp; Utility</span>
+              <div className="review-text-block">
                 {application.practical_applications}
               </div>
             </div>
           )}
 
           {/* Inventors Section */}
-          <div style={{ marginBottom: '24px' }}>
-            <h3 style={{ fontSize: '0.9375rem', marginBottom: '10px' }}>Inventors Roster</h3>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px' }}>
+          <div className="review-section">
+            <h3 className="review-subheading">Inventors Roster</h3>
+            <div className="review-inventors-grid">
               {(application.inventors || []).map((inv, idx) => (
                 <div
                   key={inv.id || idx}
-                  style={{
-                    padding: '10px 12px',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: 'var(--radius-sm)',
-                    backgroundColor: inv.is_primary ? 'var(--bg-secondary)' : 'var(--bg-primary)',
-                  }}
+                  className={
+                    'review-inventor-card' +
+                    (inv.is_primary ? ' review-inventor-card--primary' : '')
+                  }
                 >
-                  <div style={{ fontWeight: 600, fontSize: '0.8125rem' }}>
+                  <div className="review-inventor-name">
                     {inv.full_name} {inv.is_primary && '(Lead Applicant)'}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <div className="review-inventor-meta">
                     {inv.email}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                  <div className="review-inventor-sub">
                     {inv.affiliation_type} &bull; {inv.department}
                   </div>
                 </div>
@@ -478,32 +430,24 @@ export const AdminApplicationReviewPage: React.FC = () => {
 
           {/* Attached Technical Documents */}
           <div>
-            <h3 style={{ fontSize: '0.9375rem', marginBottom: '10px' }}>Submitted Files &amp; Drawings</h3>
+            <h3 className="review-subheading">Submitted Files &amp; Drawings</h3>
             {application.application_documents && application.application_documents.length > 0 ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              <div className="review-docs-list">
                 {application.application_documents.map((doc) => (
                   <div
                     key={doc.id}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      alignItems: 'center',
-                      padding: '8px 12px',
-                      backgroundColor: 'var(--bg-secondary)',
-                      borderRadius: 'var(--radius-sm)',
-                      border: '1px solid var(--border-light)',
-                    }}
+                    className="review-doc-row"
                   >
-                    <div>
-                      <strong style={{ fontSize: '0.8125rem' }}>{doc.original_filename}</strong>
-                      <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginLeft: '8px' }}>
+                    <div className="review-doc-info">
+                      <strong className="review-doc-name">{doc.original_filename}</strong>
+                      <span className="review-doc-meta">
                         ({doc.document_category} &bull; {(doc.file_size_bytes / 1024).toFixed(1)} KB)
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleDownloadDoc(doc.storage_path, doc.original_filename)}
-                      className="btn btn-outline btn-sm"
+                      className="btn btn-outline btn-sm review-doc-btn"
                     >
                       <Download size={13} /> Secure Download
                     </button>
@@ -511,7 +455,7 @@ export const AdminApplicationReviewPage: React.FC = () => {
                 ))}
               </div>
             ) : (
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+              <p className="review-empty-text">
                 No technical specifications or drawings uploaded.
               </p>
             )}
@@ -520,31 +464,27 @@ export const AdminApplicationReviewPage: React.FC = () => {
       </div>
 
       {/* Internal Notes & Status History */}
-      <div className="grid-2" style={{ gap: '20px' }}>
+      <div className="grid-2 review-lower-grid">
         {/* Verification Status Audit Log */}
         <div className="card">
           <div className="card-header">
             <h3 className="card-title">Verified Audit Trail</h3>
           </div>
-          <div className="card-body" style={{ maxHeight: '300px', overflowY: 'auto' }}>
-            <ul style={{ listStyle: 'none', padding: 0, margin: 0 }}>
+          <div className="card-body review-history-scroll">
+            <ul className="review-history-list">
               {(application.application_status_history || []).map((hist) => (
                 <li
                   key={hist.id}
-                  style={{
-                    padding: '8px 0',
-                    borderBottom: '1px solid var(--border-light)',
-                    fontSize: '0.8125rem',
-                  }}
+                  className="review-history-item"
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-primary)' }}>
+                  <div className="review-history-head">
                     <strong>{getStatusDisplayName(hist.to_status)}</strong>
-                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    <span className="review-history-time">
                       {new Date(hist.created_at).toLocaleString('en-IN')}
                     </span>
                   </div>
                   {hist.reason && (
-                    <div style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>
+                    <div className="review-history-reason">
                       {hist.reason}
                     </div>
                   )}
@@ -560,27 +500,21 @@ export const AdminApplicationReviewPage: React.FC = () => {
             <h3 className="card-title">Coordinator Review Notes</h3>
           </div>
           <div className="card-body">
-            <div style={{ maxHeight: '200px', overflowY: 'auto', marginBottom: '12px' }}>
+            <div className="review-comments-scroll">
               {comments.length === 0 ? (
-                <p style={{ fontSize: '0.8125rem', color: 'var(--text-muted)', margin: 0 }}>
+                <p className="review-empty-text" style={{ margin: 0 }}>
                   No internal notes recorded yet.
                 </p>
               ) : (
                 comments.map((comm) => (
                   <div
                     key={comm.id}
-                    style={{
-                      padding: '8px',
-                      backgroundColor: 'var(--bg-secondary)',
-                      borderRadius: 'var(--radius-sm)',
-                      marginBottom: '8px',
-                      fontSize: '0.8125rem',
-                    }}
+                    className="review-comment-item"
                   >
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                    <div className="review-comment-author">
                       {comm.author?.full_name || 'Coordinator'}:
                     </div>
-                    <div style={{ color: 'var(--text-secondary)', marginTop: '2px' }}>
+                    <div className="review-comment-content">
                       {comm.content}
                     </div>
                   </div>
@@ -596,9 +530,10 @@ export const AdminApplicationReviewPage: React.FC = () => {
                   placeholder="Record an internal examination note..."
                   value={newComment}
                   onChange={(e) => setNewComment(e.target.value)}
+                  autoComplete="off"
                 />
               </div>
-              <button type="submit" className="btn btn-outline btn-sm">
+              <button type="submit" className="btn btn-outline btn-sm review-add-note-btn">
                 <MessageSquare size={13} /> Add Note
               </button>
             </form>
@@ -608,57 +543,48 @@ export const AdminApplicationReviewPage: React.FC = () => {
 
       {/* CORRECTION REQUEST MODAL */}
       {showCorrectionModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '16px',
-          }}
-        >
-          <div className="card" style={{ maxWidth: '600px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-            <div className="card-header" style={{ justifyContent: 'space-between' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-danger)' }}>
+        <div className="confirm-overlay">
+          <div
+            ref={correctionDialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="correction-dialog-title"
+            className="card confirm-modal confirm-modal--correction"
+          >
+            <div className="card-header confirm-header">
+              <div className="confirm-title-wrap confirm-title-wrap--danger">
                 <AlertTriangle size={18} />
-                <h3 className="card-title" style={{ color: 'var(--color-danger)' }}>
+                <h3 id="correction-dialog-title" className="card-title confirm-title confirm-title--danger">
                   Author Itemized Correction Request
                 </h3>
               </div>
               <button
+                ref={correctionCloseRef}
                 type="button"
                 onClick={() => setShowCorrectionModal(false)}
-                className="btn btn-outline btn-sm"
+                className="confirm-close-btn"
+                aria-label="Close"
               >
-                Cancel
+                <X size={20} />
               </button>
             </div>
 
-            <div className="card-body">
-              <p style={{ fontSize: '0.8125rem', color: 'var(--text-secondary)', marginBottom: '16px' }}>
+            <div className="card-body confirm-body">
+              <p className="confirm-copy">
                 Specify targeted feedback on technical fields or documents. The application will be unlocked for the student with your notes displayed.
               </p>
 
               {/* Items to send list */}
               {correctionsList.length > 0 && (
                 <div style={{ marginBottom: '16px' }}>
-                  <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+                  <span className="confirm-staged-label">
                     Staged Correction Items ({correctionsList.length}):
                   </span>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '6px' }}>
+                  <div className="confirm-staged-list">
                     {correctionsList.map((c, idx) => (
                       <div
                         key={idx}
-                        style={{
-                          padding: '6px 10px',
-                          backgroundColor: 'var(--bg-secondary)',
-                          border: '1px solid var(--border-light)',
-                          borderRadius: 'var(--radius-sm)',
-                          fontSize: '0.8125rem',
-                        }}
+                        className="confirm-staged-item"
                       >
                         <strong>Field: {c.field}</strong> &bull; {c.comment}
                       </div>
@@ -673,6 +599,7 @@ export const AdminApplicationReviewPage: React.FC = () => {
                   className="form-control"
                   value={correctionField}
                   onChange={(e) => setCorrectionField(e.target.value)}
+                  autoComplete="off"
                 >
                   <option value="title">Title of Invention</option>
                   <option value="technical_field">Technical Field</option>
@@ -694,14 +621,15 @@ export const AdminApplicationReviewPage: React.FC = () => {
                   placeholder="e.g. Please clarify the dynamic impedance tuning mechanism and include quantitative experimental metrics."
                   value={correctionComment}
                   onChange={(e) => setCorrectionComment(e.target.value)}
+                  autoComplete="off"
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '10px', marginTop: '12px' }}>
+              <div className="confirm-add-row">
                 <button
                   type="button"
                   onClick={handleAddCorrectionItem}
-                  className="btn btn-outline btn-sm"
+                  className="btn btn-outline btn-sm confirm-add-btn"
                   disabled={!correctionComment.trim()}
                 >
                   <PlusCircle size={14} /> Add Another Remark
@@ -709,7 +637,7 @@ export const AdminApplicationReviewPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="card-footer" style={{ justifyContent: 'flex-end', gap: '10px' }}>
+            <div className="card-footer confirm-footer">
               <button
                 type="button"
                 onClick={() => setShowCorrectionModal(false)}
@@ -732,30 +660,34 @@ export const AdminApplicationReviewPage: React.FC = () => {
 
       {/* APPROVAL MODAL */}
       {showApproveModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            backgroundColor: 'rgba(15, 23, 42, 0.6)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: '16px',
-          }}
-        >
-          <div className="card" style={{ maxWidth: '520px', width: '100%' }}>
-            <div className="card-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--color-success)' }}>
+        <div className="confirm-overlay">
+          <div
+            ref={approveDialogRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="approval-dialog-title"
+            className="card confirm-modal confirm-modal--approval"
+          >
+            <div className="card-header confirm-header">
+              <div className="confirm-title-wrap confirm-title-wrap--success">
                 <CheckCircle2 size={20} />
-                <h3 className="card-title" style={{ color: 'var(--color-success)' }}>
+                <h3 id="approval-dialog-title" className="card-title confirm-title confirm-title--success">
                   Authorize Statutory Next Stage
                 </h3>
               </div>
+              <button
+                ref={approveCloseRef}
+                type="button"
+                onClick={() => setShowApproveModal(false)}
+                className="confirm-close-btn"
+                aria-label="Close"
+              >
+                <X size={20} />
+              </button>
             </div>
 
-            <div className="card-body">
-              <p style={{ fontSize: '0.875rem', color: 'var(--text-secondary)', marginBottom: '14px' }}>
+            <div className="card-body confirm-body">
+              <p className="confirm-copy">
                 You are approving application <strong>{application.reference_number}</strong>. This confirms that {COORDINATOR.FULL_NAME} has vetted the technical disclosure and authorized forwarding to the IPR drafting attorney cell.
               </p>
 
@@ -768,30 +700,24 @@ export const AdminApplicationReviewPage: React.FC = () => {
 
               {/* AAL2 MFA Check */}
               {!isAal2 && (
-                <div
-                  style={{
-                    padding: '12px',
-                    backgroundColor: 'var(--bg-secondary)',
-                    border: '1px solid var(--border-medium)',
-                    borderRadius: 'var(--radius-sm)',
-                    marginBottom: '14px',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8125rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '6px' }}>
+                <div className="confirm-mfa-box">
+                  <div className="confirm-mfa-title">
                     <KeyRound size={15} color="var(--accent-teal)" />
                     <span>AAL2 Coordinator Authentication Required</span>
                   </div>
-                  <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+                  <p className="confirm-mfa-help">
                     Enter 6-digit TOTP code to authorize this statutory transition (Demo: 123456).
                   </p>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    pattern="[0-9]*"
                     maxLength={6}
-                    className="form-control"
+                    className="form-control confirm-mfa-input"
                     placeholder="123456"
                     value={mfaCode}
                     onChange={(e) => setMfaCode(e.target.value)}
-                    style={{ fontFamily: 'var(--font-mono)', letterSpacing: '0.2em', textAlign: 'center' }}
                   />
                 </div>
               )}
@@ -804,11 +730,12 @@ export const AdminApplicationReviewPage: React.FC = () => {
                   placeholder={COORDINATOR.APPROVAL_REASON_DEFAULT}
                   value={approvalNotes}
                   onChange={(e) => setApprovalNotes(e.target.value)}
+                  autoComplete="off"
                 />
               </div>
             </div>
 
-            <div className="card-footer" style={{ justifyContent: 'flex-end', gap: '10px' }}>
+            <div className="card-footer confirm-footer">
               <button
                 type="button"
                 onClick={() => setShowApproveModal(false)}
@@ -828,6 +755,7 @@ export const AdminApplicationReviewPage: React.FC = () => {
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 };

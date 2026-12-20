@@ -47,7 +47,7 @@ export const CorrectionPage: React.FC = () => {
       try {
         const app = await fetchApplicationById(id, currentUser);
         if (!app) {
-          navigate('/dashboard', { replace: true });
+          navigate('/my-patents', { replace: true });
           return;
         }
 
@@ -159,16 +159,25 @@ export const CorrectionPage: React.FC = () => {
     );
   }
 
-  if (!application) return null;
+  if (!application) {
+    return (
+      <div className="container" style={{ padding: '40px 0' }}>
+        <div className="alert alert-danger">{feedbackMessage?.text || 'Application not found'}</div>
+        <Link to="/my-patents" className="btn btn-outline">
+          &larr; Back to My Patents
+        </Link>
+      </div>
+    );
+  }
 
   return (
-    <div className="container container-narrow">
+    <div className="container container-narrow correction-page">
       <div style={{ marginBottom: '24px' }}>
-        <Link to={`/applications/${application.id}`} style={{ fontSize: '0.8125rem', color: 'var(--text-muted)' }}>
+        <Link to={`/applications/${application.id}`} className="correction-back-link">
           &larr; Back to Application Details
         </Link>
-        <h1 style={{ fontSize: '1.5rem', marginTop: '6px' }}>Correction Resolution Workspace</h1>
-        <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
+        <h1 className="correction-title">Correction Resolution Workspace</h1>
+        <p className="correction-ref">
           Application Reference: <strong style={{ fontFamily: 'var(--font-mono)' }}>{application.reference_number}</strong> | Version: {application.current_version}
         </p>
       </div>
@@ -215,11 +224,11 @@ export const CorrectionPage: React.FC = () => {
                   borderRadius: 'var(--radius-sm)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-                  <strong style={{ fontSize: '0.8125rem', color: 'var(--color-danger)' }}>
+                <div className="correction-item-head">
+                  <strong className="correction-item-title">
                     Item #{idx + 1}: {corr.field_name ? `Field: ${corr.field_name}` : 'Document Replacement'}
                   </strong>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                  <span className="correction-item-date">
                     {new Date(corr.created_at).toLocaleDateString('en-IN')}
                   </span>
                 </div>
@@ -246,6 +255,7 @@ export const CorrectionPage: React.FC = () => {
                 className="form-control"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
+                autoComplete="off"
               />
             </div>
 
@@ -256,6 +266,7 @@ export const CorrectionPage: React.FC = () => {
                 className="form-control"
                 value={technicalField}
                 onChange={(e) => setTechnicalField(e.target.value)}
+                autoComplete="off"
               />
             </div>
 
@@ -266,6 +277,7 @@ export const CorrectionPage: React.FC = () => {
                 rows={5}
                 value={backgroundProblem}
                 onChange={(e) => setBackgroundProblem(e.target.value)}
+                autoComplete="off"
               />
             </div>
 
@@ -276,6 +288,7 @@ export const CorrectionPage: React.FC = () => {
                 rows={6}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
+                autoComplete="off"
               />
             </div>
 
@@ -286,6 +299,7 @@ export const CorrectionPage: React.FC = () => {
                 rows={5}
                 value={noveltyFeatures}
                 onChange={(e) => setNoveltyFeatures(e.target.value)}
+                autoComplete="off"
               />
             </div>
 
@@ -296,6 +310,7 @@ export const CorrectionPage: React.FC = () => {
                 rows={4}
                 value={practicalApplications}
                 onChange={(e) => setPracticalApplications(e.target.value)}
+                autoComplete="off"
               />
             </div>
           </div>
@@ -313,27 +328,20 @@ export const CorrectionPage: React.FC = () => {
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
               {/* Spec Replacement */}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '12px',
-                  backgroundColor: 'var(--bg-secondary)',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-              >
-                <div>
-                  <strong style={{ fontSize: '0.875rem' }}>Replace Technical Specification</strong>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PDF, DOCX (Max 25MB)</div>
-                </div>
-                <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                  <Upload size={14} />
-                  {replacingDocCategory === 'complete_specification' ? 'Uploading...' : 'Upload Revision'}
+              <div className="upload-slot correction-upload-slot">
+                <label className="upload-slot-main">
+                  <span className="upload-slot-info">
+                    <strong className="upload-slot-title">Replace Technical Specification</strong>
+                    <span className="upload-slot-help">PDF, DOCX (Max 25MB)</span>
+                  </span>
+                  <span className="btn btn-outline btn-sm upload-slot-btn">
+                    <Upload size={14} />
+                    {replacingDocCategory === 'complete_specification' ? 'Uploading...' : 'Upload Revision'}
+                  </span>
                   <input
                     type="file"
+                    className="upload-slot-input"
                     accept=".pdf,.doc,.docx"
-                    style={{ display: 'none' }}
                     onChange={(e) => {
                       if (e.target.files?.[0]) {
                         handleDocumentReplace('complete_specification', e.target.files[0]);
@@ -344,27 +352,20 @@ export const CorrectionPage: React.FC = () => {
               </div>
 
               {/* Drawings Replacement */}
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '12px',
-                  backgroundColor: 'var(--bg-secondary)',
-                  borderRadius: 'var(--radius-sm)',
-                }}
-              >
-                <div>
-                  <strong style={{ fontSize: '0.875rem' }}>Replace Technical Drawings</strong>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PDF, PNG, JPEG</div>
-                </div>
-                <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
-                  <Upload size={14} />
-                  {replacingDocCategory === 'drawings' ? 'Uploading...' : 'Upload Revision'}
+              <div className="upload-slot correction-upload-slot">
+                <label className="upload-slot-main">
+                  <span className="upload-slot-info">
+                    <strong className="upload-slot-title">Replace Technical Drawings</strong>
+                    <span className="upload-slot-help">PDF, PNG, JPEG</span>
+                  </span>
+                  <span className="btn btn-outline btn-sm upload-slot-btn">
+                    <Upload size={14} />
+                    {replacingDocCategory === 'drawings' ? 'Uploading...' : 'Upload Revision'}
+                  </span>
                   <input
                     type="file"
+                    className="upload-slot-input"
                     accept=".pdf,.png,.jpg,.jpeg"
-                    style={{ display: 'none' }}
                     onChange={(e) => {
                       if (e.target.files?.[0]) {
                         handleDocumentReplace('drawings', e.target.files[0]);
@@ -394,19 +395,20 @@ export const CorrectionPage: React.FC = () => {
                 value={resubmissionNotes}
                 onChange={(e) => setResubmissionNotes(e.target.value)}
                 required
+                autoComplete="off"
               />
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', marginTop: '16px' }}>
+            <div className="correction-checkbox-row">
               <input
                 id="confirmCorrections"
                 type="checkbox"
+                className="correction-checkbox"
                 checked={confirmedChecklist}
                 onChange={(e) => setConfirmedChecklist(e.target.checked)}
-                style={{ marginTop: '4px' }}
                 required
               />
-              <label htmlFor="confirmCorrections" style={{ fontSize: '0.875rem', color: 'var(--text-primary)' }}>
+              <label htmlFor="confirmCorrections" className="correction-checkbox-label">
                 I confirm that I have addressed all requested modifications in full and verified that the replacement information is technically accurate.
               </label>
             </div>
@@ -424,6 +426,19 @@ export const CorrectionPage: React.FC = () => {
               {isSubmitting ? 'Resubmitting Version...' : `Resubmit Application as Version ${application.current_version + 1}`}
             </button>
           </div>
+        </div>
+        <div className="correction-action-bar" role="group" aria-label="Correction form actions">
+          <Link to={`/applications/${application.id}`} className="btn btn-outline">
+            Cancel
+          </Link>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={isSubmitting || !confirmedChecklist}
+          >
+            <Send size={16} />
+            {isSubmitting ? 'Resubmitting Version...' : `Resubmit Application as Version ${application.current_version + 1}`}
+          </button>
         </div>
       </form>
     </div>

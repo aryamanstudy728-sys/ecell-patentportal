@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { COORDINATOR } from '../config';
-import { X, Scale, AlertTriangle, FileCheck2, BookOpen, Hourglass } from 'lucide-react';
+import { X, AlertTriangle, FileCheck2, BookOpen, Hourglass } from 'lucide-react';
+import { useDialogA11y } from '../hooks/useDialogA11y';
 
 interface GuidelinesModalProps {
   isOpen: boolean;
@@ -10,7 +11,16 @@ interface GuidelinesModalProps {
 
 export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ isOpen, onClose }) => {
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const [showFade, setShowFade] = useState(true);
+
+  useDialogA11y({
+    open: isOpen,
+    onClose,
+    dialogRef,
+    initialFocusRef: closeButtonRef,
+  });
 
   const updateFade = useCallback(() => {
     const el = scrollRef.current;
@@ -21,23 +31,6 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ isOpen, onClos
 
   useEffect(() => {
     if (!isOpen) return;
-
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
-    };
-    document.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, onClose]);
-
-  useEffect(() => {
-    if (!isOpen) return;
     const frame = requestAnimationFrame(updateFade);
     return () => cancelAnimationFrame(frame);
   }, [isOpen, updateFade]);
@@ -45,7 +38,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ isOpen, onClos
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-navy-950/80">
+    <div className="gm-overlay fixed inset-0 z-[1000] flex items-center justify-center bg-navy-950/80">
       <style>{`
         .gm-scroll { scrollbar-width: thin; scrollbar-color: var(--border-medium) transparent; }
         .gm-scroll::-webkit-scrollbar { width: 8px; }
@@ -66,58 +59,69 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ isOpen, onClos
         }
         .gm-focus-light:focus-visible { outline: 2px solid var(--portal-blue); outline-offset: 2px; }
         .gm-focus-dark:focus-visible { outline: 2px solid var(--portal-orange); outline-offset: 2px; }
+        .gm-logo-tile {
+          width: 48px;
+          height: 48px;
+          border-radius: 12px;
+          background-color: #fdf8f3;
+          border: none;
+          box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+          padding: 6px;
+          box-sizing: border-box;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+        }
+        .gm-logo-img {
+          width: 100%;
+          height: 100%;
+          object-fit: contain;
+          display: block;
+        }
+        @media (max-width: 479px) {
+          .gm-logo-tile {
+            width: 44px;
+            height: 44px;
+          }
+        }
       `}</style>
 
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="gm-dialog-title"
-        className="bg-white shadow-2xl border border-slate-200"
-        style={{
-          position: 'relative',
-          display: 'flex',
-          flexDirection: 'column',
-          maxWidth: '720px',
-          width: 'calc(100% - 2rem)',
-          maxHeight: 'calc(100vh - 2rem)',
-          overflow: 'hidden',
-          borderRadius: '12px',
-          fontFamily: 'var(--portal-font)',
-        }}
+        className="gm-dialog bg-white shadow-2xl border border-slate-200"
       >
         {/* Header */}
-        <div
-          className="flex items-center justify-between bg-navy-900 border-b border-navy-800 text-white"
-          style={{ flex: 'none', padding: '20px 24px' }}
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <div
-              className="shrink-0 flex items-center justify-center"
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                background: 'rgba(242, 106, 33, 0.18)',
-                color: 'var(--portal-orange)',
-              }}
-            >
-              <Scale size={17} />
+        <div className="gm-header flex items-center justify-between bg-navy-900 border-b border-navy-800 text-white">
+          <div className="flex items-center min-w-0" style={{ gap: '14px' }}>
+            <div className="gm-logo-tile">
+              <img
+                src="/assets/muj-ecell-logo-trimmed.png"
+                alt=""
+                aria-hidden="true"
+                width={48}
+                height={48}
+                className="gm-logo-img"
+              />
             </div>
             <div className="min-w-0">
               <h3 id="gm-dialog-title" className="text-lg font-semibold tracking-normal text-white">
                 MUJ IPR Policy &amp; Statutory Patenting Guidelines
               </h3>
-              <p className="text-[13px] text-slate-300" style={{ marginTop: '2px' }}>
+              <p className="gm-subtitle text-slate-300" style={{ marginTop: '2px' }}>
                 Indian Patents Act 1970 (as amended) &bull; Directorate of Research
               </p>
             </div>
           </div>
           <button
+            ref={closeButtonRef}
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="gm-focus-dark shrink-0 flex items-center justify-center rounded-lg text-slate-400 transition-colors hover:text-white hover:bg-white/10"
-            style={{ width: 36, height: 36 }}
+            className="gm-close-btn gm-focus-dark shrink-0 flex items-center justify-center rounded-lg text-slate-400 transition-colors hover:text-white hover:bg-white/10"
           >
             <X size={18} />
           </button>
@@ -295,7 +299,7 @@ export const GuidelinesModal: React.FC<GuidelinesModalProps> = ({ isOpen, onClos
           <button
             type="button"
             onClick={onClose}
-            className="gm-focus-light rounded-lg bg-navy-900 hover:bg-navy-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors"
+            className="gm-ack-btn gm-focus-light rounded-lg bg-navy-900 hover:bg-navy-800 px-5 py-2.5 text-sm font-semibold text-white transition-colors"
           >
             Acknowledge &amp; Close
           </button>

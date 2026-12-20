@@ -1,39 +1,37 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { ENV } from '../config/env';
+import { isDemoMode } from './demo/mode';
 import { SECURITY_RULES, INSTITUTION } from '../config/constants';
 
 const supabaseUrl = ENV.SUPABASE_URL;
 const supabaseAnonKey = ENV.SUPABASE_ANON_KEY;
 
 export const isSupabaseConfigured = (): boolean => {
-  if (typeof import.meta !== 'undefined' && import.meta.env?.MODE === 'test') {
-    return false;
-  }
-  return Boolean(
-    supabaseUrl &&
-    supabaseAnonKey &&
-    supabaseUrl.startsWith('http') &&
-    !supabaseUrl.includes('mock-instance') &&
-    supabaseAnonKey !== 'mock-key' &&
-    supabaseAnonKey !== 'placeholder'
-  );
+  if (isDemoMode()) return false;
+  return Boolean(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 };
 
-// Fallback client configured with centralized defaults to prevent crashes during demo/offline mode
-export const supabase = isSupabaseConfigured()
-  ? createClient(supabaseUrl, supabaseAnonKey, {
-      auth: {
-        autoRefreshToken: true,
-        persistSession: true,
-        detectSessionInUrl: true,
-      },
-    })
-  : createClient(ENV.SUPABASE_URL, ENV.SUPABASE_ANON_KEY, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    });
+let _supabaseClient: SupabaseClient | null = null;
+
+export function getSupabaseClient(): SupabaseClient {
+  if (!_supabaseClient) {
+    _supabaseClient = isSupabaseConfigured()
+      ? createClient(supabaseUrl, supabaseAnonKey, {
+          auth: {
+            autoRefreshToken: true,
+            persistSession: true,
+            detectSessionInUrl: true,
+          },
+        })
+      : createClient(ENV.SUPABASE_URL, ENV.SUPABASE_ANON_KEY, {
+          auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+          },
+        });
+  }
+  return _supabaseClient;
+}
 
 /**
  * Validate that email strictly matches the anchored institutional domain format

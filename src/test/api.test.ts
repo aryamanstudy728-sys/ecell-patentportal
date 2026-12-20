@@ -8,10 +8,13 @@ import {
   fetchApplications,
   fetchApplicationById,
 } from '../lib/api';
+import { resetDemoStore } from '../lib/demo/adapter';
 
 describe('Data Access Layer & Workflow Logic', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
+    resetDemoStore();
   });
 
   it('creates and saves a new draft application with inventors', async () => {

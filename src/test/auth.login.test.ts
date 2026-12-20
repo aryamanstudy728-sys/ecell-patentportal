@@ -2,10 +2,13 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { isAllowedUniversityEmail } from '../features/auth/authUtils';
 import { COORDINATOR } from '../config/constants';
 import { upsertProfile, fetchCurrentProfile } from '../lib/api';
+import { resetDemoStore } from '../lib/demo/adapter';
 
 describe('Institutional Authentication & Role Segregation', () => {
   beforeEach(() => {
     localStorage.clear();
+    sessionStorage.clear();
+    resetDemoStore();
   });
 
   it('validates official MUJ university student emails', () => {

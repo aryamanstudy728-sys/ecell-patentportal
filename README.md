@@ -157,6 +157,25 @@ The application includes a built-in top notification bar with instant persona sw
 
 ---
 
+## Demo Mode (offline / portfolio)
+
+The portal runs entirely offline by default — no calls are made to Supabase.
+
+### How it turns on and off
+- **On by default**: `VITE_DEMO_MODE` is anything other than exactly `false`.
+- **Explicitly on**: `VITE_DEMO_MODE=true` (the shipped `.env.example` sets this).
+- **Off**: `VITE_DEMO_MODE=false` (only meaningful when real Supabase credentials are also provided).
+- Demo mode is also on automatically when `VITE_SUPABASE_URL` is missing.
+
+### Data
+- All profiles, applications, documents, versions, and notifications are sample/demo data kept in the browser's `sessionStorage` (key `demo_muj_portal_store`). Nothing is sent to the network.
+- Use the built-in **Reset demo** action to restore the seeded sample set; this clears drafts and edits but keeps the signed-in user logged in.
+
+### Security warning
+- Do not upload `.env` or any `.env.*.local` file — they are gitignored and contain local-only configuration. `.env.example` uses placeholders only.
+
+---
+
 ## 6. Database Migrations & Row Level Security (RLS)
 
 All database tables, enums, triggers, and Row Level Security policies are located in:

@@ -65,7 +65,7 @@ export const DEMO_PERSONAS = {
   STUDENT_ADITYA: {
     id: 'user-student-aditya',
     email: `aditya.sharma@${ENV.ALLOWED_EMAIL_DOMAIN}`,
-    full_name: 'Aditya Sharma',
+    full_name: 'Aryaman Sharma',
     department: INSTITUTION.DEPARTMENTS.CSE,
     registration_no: '229301045',
     phone: '+91 98765 43210',

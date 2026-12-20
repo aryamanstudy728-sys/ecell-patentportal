@@ -19,6 +19,10 @@ export const ENV = {
   STORAGE_BUCKET_DRAWINGS: (import.meta.env.VITE_STORAGE_BUCKET_DRAWINGS as string) || 'patent-drawings',
   APP_ENV: (import.meta.env.VITE_APP_ENV as string) || (import.meta.env.MODE as string) || 'development',
   ENABLE_MOCK_FALLBACK: import.meta.env.VITE_ENABLE_MOCK_FALLBACK !== 'false',
+  // Demo mode is ON by default. It is OFF only when VITE_DEMO_MODE is
+  // exactly "false". A deployment without Supabase credentials also runs in
+  // demo mode (see isDemoMode() in src/lib/demo/mode.ts).
+  DEMO_MODE: import.meta.env.VITE_DEMO_MODE !== 'false',
 } as const;
 
 export type AppEnvironment = typeof ENV;

@@ -139,3 +139,26 @@ export interface InPortalNotification {
   is_read: boolean;
   created_at: string;
 }
+
+export interface StudentDeadline {
+  id: string;
+  user_id: string;
+  title: string;
+  /** Local calendar date, YYYY-MM-DD. */
+  due_date: string;
+  /** Route to open for this deadline, or null when there is no target. */
+  link: string | null;
+  /** Application this deadline belongs to, or null when it is standalone. */
+  application_id: string | null;
+  /** Show the deadline only while that application has this status. */
+  required_status: ApplicationStatus | null;
+}
+
+export interface Announcement {
+  id: string;
+  title: string;
+  body: string;
+  posted_by: string;
+  /** Local calendar date, YYYY-MM-DD. */
+  posted_date: string;
+}
